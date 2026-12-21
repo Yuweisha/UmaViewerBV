@@ -49,3 +49,8 @@ __pycache__/
 Thumbs.db
 .env
 .env.*
+
+# Tracen Academy source models (665MB of FBX; exceeds GitHub's 100MB/file limit).
+# The map itself is distributed as split AssetBundles (tracen_*.unity3d) from the CDN;
+# keep these local / host separately.
+/Assets/TracenAcademy/Models/
