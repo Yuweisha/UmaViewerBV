@@ -453,4 +453,97 @@ public static void ApplyCdnMode()
         ApplyCdnMode();
         return $"{ASSET_BASE_URL.TrimEnd('/')}/{hash.Substring(0, 2)}/{hash}";
     }
+
+    // ---------------------------------------------------------------------
+    // Tracen Academy map bundle set (self-hosted on files.buenavista.fans).
+    // AList raw-download route: /d/<virtual path>/<file>  (the /umamusume/dl/... URL is the AList SPA page).
+    // ---------------------------------------------------------------------
+    public const string TRACEN_ACADEMY_CDN_BASE =
+        "https://files.buenavista.fans:8443/d/umamusume/academy/";
+
+    /// <summary>All files of the split bundle set; shared must be listed first (loaded before the region bundles).</summary>
+    public static readonly string[] TracenAcademyFiles =
+    {
+        "tracen_shared.unity3d",
+        "tracen_01_meadow.unity3d",
+        "tracen_03_central_academy.unity3d",
+        "tracen_04_fountain_gardens.unity3d",
+        "tracen_05_academy_returns_and_cloisters.unity3d",
+        "tracen_06_dining_room_and_garden_lodges.unity3d",
+        "tracen_07_stump_garden.unity3d",
+        "tracen_08_campus_walks_boundary_and_woodlands.unity3d",
+        "tracen_dining_commons_east_lodge.unity3d",
+        "tracen_dining_commons_garden_salons.unity3d",
+        "tracen_dining_commons_lacquer_trays_and_plates.unity3d",
+        "tracen_dining_commons_west_refectory.unity3d",
+        "tracen_east_return_student_council.unity3d",
+        "tracen_east_return_trainer_office.unity3d",
+        "tracen_main_gate_approach.unity3d",
+        "tracen_residences_garden_walks.unity3d",
+        "tracen_residences_the_dormitory_lane.unity3d",
+        "tracen_sports_precinct.unity3d",
+        "tracen_surroundings_city_and_distant_hills.unity3d",
+        "tracen_three_goddesses_fountain_court.unity3d",
+        "tracen_travel_tracen_academy_coach.unity3d",
+        "tracen_west_playing_field_and_club_pavilions.unity3d"
+    };
+
+    public static string GetTracenAcademyUrl(string fileName)
+    {
+        return TRACEN_ACADEMY_CDN_BASE + fileName;
+    }
+
+    /// <summary>
+    /// Ensures the split Tracen Academy bundle set exists in <paramref name="destDir"/>,
+    /// fetching missing files from files.buenavista.fans. Sequential; shared first.
+    /// callback(done, total, fileName).
+    /// </summary>
+    public static IEnumerator DownloadTracenAcademySet(string destDir, Action<int, int, string> callback = null)
+    {
+        Directory.CreateDirectory(destDir);
+        int total = TracenAcademyFiles.Length;
+        int done = 0;
+        foreach (string name in TracenAcademyFiles)
+        {
+            string dest = Path.Combine(destDir, name);
+            if (File.Exists(dest) && new FileInfo(dest).Length > 0)
+            {
+                callback?.Invoke(++done, total, name);
+                continue;
+            }
+            string url = GetTracenAcademyUrl(name);
+            byte[] received = null;
+            string error = null;
+            yield return DownloadBytes(url, (data, err) =>
+            {
+                received = data;
+                error = err;
+            });
+            if (received == null || received.Length == 0)
+            {
+                Debug.LogError($"[UmaViewerDownload] Tracen academy 下载失败 {name}: {error}");
+                callback?.Invoke(done, total, name + " 失败");
+                continue;
+            }
+            string temp = dest + ".tmp." + Guid.NewGuid().ToString("N");
+            try
+            {
+                File.WriteAllBytes(temp, received);
+                if (File.Exists(dest)) File.Delete(dest);
+                File.Move(temp, dest);
+                Interlocked.Increment(ref completedAssetDownloads);
+                callback?.Invoke(++done, total, name);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[UmaViewerDownload] Tracen academy 保存失败 {name}: {e.Message}");
+                callback?.Invoke(done, total, name + " 保存失败");
+            }
+            finally
+            {
+                try { if (File.Exists(temp)) File.Delete(temp); } catch { }
+            }
+        }
+        Debug.LogWarning($"[UmaViewerDownload] Tracen academy 资源就绪 {done}/{total} -> {destDir}");
+    }
 }

@@ -33,6 +33,7 @@ public sealed class RaceExplorerActorController : MonoBehaviour
 	private UmaContainerCharacter actor;
 
 	private Transform sky;
+	private static int blockLogs;
 
 	private int view;
 
@@ -106,27 +107,150 @@ public sealed class RaceExplorerActorController : MonoBehaviour
 
 	internal bool PlaceOnGround(Vector3 point)
 	{
-		float num = float.PositiveInfinity;
-		foreach (MeshCollider item in ground)
+		const float stepUp = 0.45f;
+		if (TracenAcademyMap.HasCustomSun)
 		{
-			Bounds bounds = item.bounds;
-			if (point.x < bounds.min.x || point.x > bounds.max.x || point.z < bounds.min.z || point.z > bounds.max.z)
+			// Near-feet sweep: highest standable surface within [point.y - 3.0, point.y + stepUp].
+			// RaycastAll from just above the reachable band skips upper flights / balusters over stairs.
+			float top = point.y + stepUp + 0.05f;
+			float dist = stepUp + 3.05f;
+			RaycastHit[] hs = Physics.RaycastAll(new Vector3(point.x, top, point.z), Vector3.down, dist);
+			float bY = float.NegativeInfinity;
+			RaycastHit bh = default(RaycastHit);
+			bool found = false;
+			for (int i = 0; i < hs.Length; i++)
+			{
+				RaycastHit h = hs[i];
+				if (h.collider == null)
+				{
+					continue;
+				}
+				Transform ct = h.collider.transform;
+				if (ct == transform || ct.IsChildOf(transform))
+				{
+					continue;
+				}
+				if (h.normal.y < 0.5f)
+				{
+					continue;
+				}
+				if (h.point.y > point.y + stepUp)
+				{
+					continue;
+				}
+				if (h.point.y > bY)
+				{
+					bY = h.point.y;
+					bh = h;
+					found = true;
+				}
+			}
+			if (found)
+			{
+				dirtSurface = false;
+				transform.position = bh.point;
+				return true;
+			}
+		}
+		float bestY = float.NegativeInfinity;
+		RaycastHit best = default(RaycastHit);
+		MeshCollider bestItem = null;
+		for (int i = 0; i < ground.Count; i++)
+		{
+			TryGround(ground[i], point, stepUp, ref bestY, ref best, ref bestItem);
+		}
+		if (TracenAcademyMap.HasCustomSun)
+		{
+			var extra = TracenAcademyMap.Colliders;
+			for (int i = 0; i < extra.Count; i++)
+			{
+				TryGround(extra[i], point, stepUp, ref bestY, ref best, ref bestItem);
+			}
+		}
+		if (bestItem == null)
+		{
+			return false;
+		}
+		dirtSurface = bestItem.sharedMesh.name.StartsWith("dirt", StringComparison.OrdinalIgnoreCase);
+		transform.position = best.point;
+		return true;
+	}
+
+	private static void TryGround(MeshCollider item, Vector3 point, float stepUp, ref float bestY, ref RaycastHit best, ref MeshCollider bestItem)
+	{
+		if (item == null)
+		{
+			return;
+		}
+		Bounds bounds = item.bounds;
+		if (point.x < bounds.min.x || point.x > bounds.max.x || point.z < bounds.min.z || point.z > bounds.max.z)
+		{
+			return;
+		}
+		Vector3 origin = new Vector3(point.x, bounds.max.y + 1f, point.z);
+		float maxDist = bounds.size.y + 2f;
+		for (int iter = 0; iter < 5; iter++)
+		{
+			if (!item.Raycast(new Ray(origin, Vector3.down), out var hitInfo, maxDist) || hitInfo.normal.y < 0.5f)
+			{
+				break;
+			}
+			if (hitInfo.point.y <= point.y + stepUp)
+			{
+				// prefer the highest surface reachable within one step (stairs, platforms, kerbs)
+				if (hitInfo.point.y > bestY)
+				{
+					bestY = hitInfo.point.y;
+					best = hitInfo;
+					bestItem = item;
+				}
+				break;
+			}
+			// surface above reach (e.g. upper landing over the stairs): continue below it
+			maxDist = hitInfo.point.y - (point.y + stepUp) + 0.6f;
+			origin = new Vector3(point.x, hitInfo.point.y - 0.02f, point.z);
+		}
+	}
+
+	internal bool ObstacleBlocked(Vector3 from, Vector3 to)
+	{
+		Vector3 delta = to - from;
+		delta.y = 0f;
+		float dist = delta.magnitude;
+		if (dist <= 1e-5f)
+		{
+			return false;
+		}
+		Vector3 dir = delta / dist;
+		// Thin capsule raised to 0.5 m above the feet: stair risers (<= stepUp 0.45) stay below it,
+		// while walls / counters / furniture (>= 0.5 m) still block. Radius kept small (0.15) so the
+		// sphere does not reach the next treads of a steep flight ahead of the actor.
+		Vector3 p1 = from + Vector3.up * 0.65f;
+		Vector3 p2 = from + Vector3.up * 1.6f;
+		RaycastHit[] hits = Physics.CapsuleCastAll(p1, p2, 0.15f, dir, dist + 0.02f);
+		for (int i = 0; i < hits.Length; i++)
+		{
+			Collider c = hits[i].collider;
+			if (c == null)
 			{
 				continue;
 			}
-			Vector3 origin = new Vector3(point.x, bounds.max.y + 1f, point.z);
-			if (item.Raycast(new Ray(origin, Vector3.down), out var hitInfo, bounds.size.y + 2f) && !(hitInfo.normal.y < 0.5f))
+			if (c.transform == transform || c.transform.IsChildOf(transform))
 			{
-				float num2 = Mathf.Abs(hitInfo.point.y - point.y);
-				if (!(num2 >= num))
-				{
-					num = num2;
-					dirtSurface = item.sharedMesh.name.StartsWith("dirt", StringComparison.OrdinalIgnoreCase);
-					transform.position = hitInfo.point;
-				}
+				continue;
 			}
+			if (c is MeshCollider mc && ground.Contains(mc))
+			{
+				continue;
+			}
+			if (blockLogs < 24)
+			{
+				blockLogs++;
+				Debug.LogWarning("[RaceExplorer] 阻挡 " + c.name + " d=" + hits[i].distance.ToString("F2") + " pos=" + from.ToString("F2"));
+			}
+			return true;
 		}
-		return !float.IsPositiveInfinity(num);
+		return false;
 	}
 
 	private void OnDestroy()
@@ -169,6 +293,12 @@ public sealed class RaceExplorerActorController : MonoBehaviour
 		Mathf.Max(1f, currentAnimatorStateInfo.length);
 		normalized = Mathf.Repeat(currentAnimatorStateInfo.normalizedTime, 1f);
 		return Mathf.FloorToInt(normalized * 2f);
+	}
+
+	internal void SetOverview(float distance, float pitch)
+	{
+		_cameraDistance = distance;
+		_cameraPitch = pitch;
 	}
 
 	internal void Configure(Camera camera, Transform dome, int characterId)
@@ -317,7 +447,7 @@ public sealed class RaceExplorerActorController : MonoBehaviour
 		}
 		if (!menu)
 		{
-			_cameraDistance = Mathf.Clamp(_cameraDistance - Input.mouseScrollDelta.y * 0.5f, 2f, 14f);
+			_cameraDistance = Mathf.Clamp(_cameraDistance - Input.mouseScrollDelta.y * 0.5f, 2f, 400f);
 		}
 		Vector3 vector = (menu ? Vector3.zero : Vector3.ClampMagnitude(new Vector3(Input.GetAxisRaw("Horizontal"), 0f, Input.GetAxisRaw("Vertical")), 1f));
 		bool flag = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
@@ -353,9 +483,18 @@ public sealed class RaceExplorerActorController : MonoBehaviour
 		{
 			velocity = quaternion * vector.normalized;
 		}
-		if (!menu && view != 2 && multiplier > 0f && !PlaceOnGround(transform.position + velocity * (Speed * multiplier * deltaTime)))
+		if (!menu && view != 2 && multiplier > 0f)
 		{
-			multiplier = 0f;
+			Vector3 stepPos = transform.position + velocity * (Speed * multiplier * deltaTime);
+			if (!ObstacleBlocked(transform.position, stepPos))
+			{
+				if (!PlaceOnGround(stepPos))
+				{
+					multiplier = 0f;
+				}
+			}
+			// blocked: hold the gait multiplier (walk-in-place) instead of resetting it every frame,
+			// which made the character stutter stop/walk against walls.
 		}
 		Blend(deltaTime);
 	}

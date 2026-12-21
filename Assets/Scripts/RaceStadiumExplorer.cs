@@ -80,6 +80,18 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 
 
+	private const int TracenTrackId = -9001;
+
+	private const string TracenLabel = "特蕾森学园";
+
+	private const string TracenMapResource = "TracenAcademy/TracenAcademy";
+	private int TracenEnvTrack;
+
+	private int EnvTrack(int track)
+	{
+		return (track == TracenTrackId && TracenEnvTrack != 0) ? TracenEnvTrack : track;
+	}
+
 	private static RaceStadiumExplorer _instance;
 
 
@@ -340,10 +352,105 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 		}
 
 		Debug.LogWarning($"[RaceExplorer] 发现 {_variants.Count} 个赛场环境变体，纹理依赖 {_textureEntries.Count} 个");
+		if (Array.IndexOf(Environment.GetCommandLineArgs(), "-tracenAutoTest") >= 0)
+		{
+			StartCoroutine(TracenAutoTest());
+		}
 
 	}
 
 
+
+	private IEnumerator TracenAutoTest()
+	{
+		if (Array.IndexOf(Environment.GetCommandLineArgs(), "-tracenDownloadTest") >= 0)
+		{
+			string dlUrl = UmaViewerDownload.GetTracenAcademyUrl("tracen_01_meadow.unity3d");
+			byte[] dlData = null; string dlErr = null;
+			yield return UmaViewerDownload.DownloadBytes(dlUrl, (d, e) => { dlData = d; dlErr = e; });
+			Debug.LogWarning("[AutoTest] downloadTest url=" + dlUrl + " bytes=" + (dlData != null ? dlData.Length : -1) + " err=" + dlErr + " unityfs=" + (dlData != null && dlData.Length > 7 && System.Text.Encoding.ASCII.GetString(dlData, 0, 7) == "UnityFS"));
+		}
+		yield return new WaitForSeconds(3f);
+		_trackGrid.SetValue(0, true);
+		yield return new WaitForSeconds(0.5f);
+		SetStatus("AUTOTEST 选择特蕾森学园");
+		LoadSelected();
+		for (int i = 0; i < 40; i++)
+		{
+			yield return new WaitForSeconds(0.5f);
+			if (_world != null && _world.transform.childCount > 100)
+			{
+				break;
+			}
+		}
+		var rootMap = GameObject.Find("TracenAcademyMap");
+		Vector3 ap = _actor != null ? _actor.transform.position : Vector3.zero;
+		int near30 = 0; float mind = 1e9f;
+		if (rootMap != null)
+		{
+			foreach (Transform c in rootMap.transform)
+			{
+				float d = Vector3.Distance(c.position, ap);
+				if (d < 30f) near30++;
+				if (d < mind) mind = d;
+			}
+		}
+		var camNow = Camera.main;
+		string camPos = camNow != null ? camNow.transform.position.ToString("F1") : "none";
+		Debug.LogWarning("[AutoTest] actor=" + ap.ToString("F1") + " cam=" + camPos + " near30=" + near30 + " mind=" + mind.ToString("F1"));
+		int dark = 0, bright = 0;
+		if (rootMap != null)
+		{
+			foreach (var r in rootMap.GetComponentsInChildren<MeshRenderer>(true))
+			{
+				var m = r.sharedMaterial;
+				if (m == null) { dark++; continue; }
+				var c = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : (m.HasProperty("_Color") ? m.GetColor("_Color") : Color.black);
+				float lum = 0.3f * c.r + 0.6f * c.g + 0.1f * c.b;
+				if (lum < 0.08f) dark++; else bright++;
+			}
+		}
+		Debug.LogWarning("[AutoTest] rendererMats dark=" + dark + " bright=" + bright);
+		if (_actor != null)
+		{
+			Vector3 pp = _actor.transform.position;
+			RaycastHit[] hc = Physics.CapsuleCastAll(pp + Vector3.up * 0.6f, pp + Vector3.up * 1.45f, 0.3f, Vector3.left, 25f);
+			RaycastHit[] hr = Physics.RaycastAll(pp + Vector3.up * 1.5f, Vector3.left, 25f);
+			Debug.LogWarning("[AutoTest] physProbe capsuleLeft=" + hc.Length + (hc.Length > 0 ? " first=" + hc[0].collider.name + "@" + hc[0].distance.ToString("F2") : "") + " rayLeft=" + hr.Length + (hr.Length > 0 ? " first=" + hr[0].collider.name + "@" + hr[0].distance.ToString("F2") : ""));
+			RaceExplorerActorController rc = _actor.GetComponent<RaceExplorerActorController>();
+			if (rc != null)
+			{
+				Vector3 p = pp;
+				int steps = 0;
+				for (int k = 0; k < 120; k++)
+				{
+					Vector3 np = p + Vector3.left * 0.1f;
+					if (rc.ObstacleBlocked(p, np)) break;
+					p = np;
+					steps++;
+				}
+				Debug.LogWarning("[AutoTest] blockProbe steps=" + steps + " final=" + p.ToString("F2"));
+				// simulate walking the main stairs (Unity x = -Blender x, so the flight is at x +0.04..+2.65)
+				Vector3 stairPos = new Vector3(1.8f, 0.1f, -120.5f);
+				rc.PlaceOnGround(stairPos);
+				Vector3 sd = new Vector3(0f, 0f, -1f);
+				float y0 = _actor.transform.position.y, yMax = y0;
+				int walkSteps = 0; string stopAt = "";
+				for (int k = 0; k < 400; k++)
+				{
+					Vector3 cur = _actor.transform.position;
+					Vector3 nxt = cur + sd * 0.04f;
+					if (rc.ObstacleBlocked(cur, nxt)) { stopAt = "blocked@" + k + " pos=" + cur.ToString("F2"); break; }
+					if (!rc.PlaceOnGround(nxt)) { stopAt = "noground@" + k; break; }
+					float y = _actor.transform.position.y;
+					if (y > yMax) yMax = y;
+					walkSteps++;
+				}
+				Debug.LogWarning("[AutoTest] stairProbe walkSteps=" + walkSteps + " y0=" + y0.ToString("F2") + " yMax=" + yMax.ToString("F2") + " end=" + _actor.transform.position.ToString("F2") + " stop=" + stopAt);
+			}
+		}
+		Debug.LogWarning("[AutoTest] DONE world=" + (_world != null) + " children=" + (_world != null ? _world.transform.childCount : -1));
+	}
 
 	private void BuildVariantIndex()
 
@@ -516,6 +623,26 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 			}
 
 		}
+
+		// The locally authored Tracen Academy map is offered as the first venue; it is
+		// loaded from Resources instead of the game's race bundles.
+		if (!_variants.Any((RaceVariant x) => x.Track == TracenTrackId))
+		{
+			_variants.Add(new RaceVariant { Track = TracenTrackId, Course = 0, Season = 0, Weather = 0, Time = 0, Label = TracenLabel });
+		}
+		// Lend a real race course's environment profile (sky dome + weather effect) to the local map.
+		TracenEnvTrack = 0;
+		foreach (int candidate in _variants.Where((RaceVariant x) => x.Track != TracenTrackId).Select((RaceVariant x) => x.Track).Distinct().OrderBy((int id) => id))
+		{
+			JToken probe = RaceCourseEnvironment.Profile(candidate, 0, 0, 0);
+			string sky = RaceCourseEnvironment.SkyPath(probe);
+			if (probe != null && !string.IsNullOrEmpty(sky) && abList.ContainsKey(sky))
+			{
+				TracenEnvTrack = candidate;
+				break;
+			}
+		}
+		Debug.LogWarning("[RaceExplorer] Tracen 天空宿主赛场=" + TracenEnvTrack);
 
 		_variants.Sort((RaceVariant a, RaceVariant b) =>
 
@@ -786,7 +913,8 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 		// All four environment pickers use the same grid form so the panel reads
 				// consistently; the option counts are passed in for correct row heights.
-				var trackLabels = _variants.Select((RaceVariant x) => x.Track).Distinct().Select(TrackName).ToList();
+				var trackIds = _variants.Select((RaceVariant x) => x.Track).Distinct().ToList();
+				var trackLabels = trackIds.Select(id => id == TracenTrackId ? TracenLabel : TrackName(id)).ToList();
 				var seasonLabels = new List<string> { "自动", "春", "夏", "秋", "冬", "樱" };
 				var weatherLabels = new List<string> { "自动", "晴", "阴", "雨", "雪" };
 				var timeLabels = new List<string> { "自动", "早晨", "白天", "傍晚", "夜晚" };
@@ -1179,7 +1307,11 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 		_previousCostumeId = ((_previousActor != null) ? _previousActor.VarCostumeIdLong : null);
 
-		List<UmaDatabaseEntry> preload = new List<UmaDatabaseEntry> { variant.Entry };
+		List<UmaDatabaseEntry> preload = new List<UmaDatabaseEntry>();
+		if (variant.Entry != null)
+		{
+			preload.Add(variant.Entry);
+		}
 
 		preload.AddRange(variant.Parts.Where((UmaDatabaseEntry x) => x != null && !preload.Contains(x)));
 
@@ -1301,7 +1433,7 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 		}
 
-		JToken jToken = RaceCourseEnvironment.Profile(variant.Track, variant.Season, variant.Weather, variant.Time);
+		JToken jToken = RaceCourseEnvironment.Profile(EnvTrack(variant.Track), variant.Season, variant.Weather, variant.Time);
 
 		if (jToken != null)
 
@@ -1494,12 +1626,32 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 		int index = Mathf.Clamp(_trackGrid.Value, 0, _variants.Select((RaceVariant x) => x.Track).Distinct().Count() - 1);
 
 		int track = _variants.Select((RaceVariant x) => x.Track).Distinct().ElementAt(index);
-
 		int season = _seasonGrid.Value;
 
 		int weather = _weatherGrid.Value;
 
 		int time = _timeGrid.Value;
+
+		if (track == TracenTrackId)
+		{
+			RaceVariant tracen = _variants.FirstOrDefault((RaceVariant x) => x.Track == TracenTrackId);
+			if (tracen == null)
+			{
+				return null;
+			}
+			return new RaceVariant
+			{
+				Track = TracenTrackId,
+				Course = tracen.Course,
+				Season = season,
+				Weather = weather,
+				Time = time,
+				Entry = tracen.Entry,
+				Parts = tracen.Parts,
+				Events = tracen.Events,
+				Label = tracen.Label + " / " + SeasonName(season) + " / " + WeatherName(weather) + " / " + TimeName(time)
+			};
+		}
 
 		return _variants.FirstOrDefault((RaceVariant x) => x.Track == track && (season == 0 || x.Season == season) && (weather == 0 || x.Weather == weather) && (time == 0 || x.Time == time));
 
@@ -1539,7 +1691,10 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 		List<UmaDatabaseEntry> list = new List<UmaDatabaseEntry>();
 
-		list.Add(variant.Entry);
+		if (variant.Entry != null)
+		{
+			list.Add(variant.Entry);
+		}
 
 		list.AddRange(variant.Parts);
 
@@ -1583,7 +1738,7 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 			GameObject gameObject2 = UnityEngine.Object.Instantiate(gameObject, _world.transform, worldPositionStays: false);
 
-			JToken jToken = RaceCourseEnvironment.Profile(variant.Track, variant.Season, variant.Weather, variant.Time);
+			JToken jToken = RaceCourseEnvironment.Profile(EnvTrack(variant.Track), variant.Season, variant.Weather, variant.Time);
 
 			if (jToken != null && item.Name == RaceCourseEnvironment.SkyPath(jToken))
 
@@ -1592,6 +1747,8 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 				skyDome = gameObject2.transform;
 
 				skyDome.Rotate(Vector3.up, (float)jToken["angle"], Space.Self);
+
+				Debug.LogWarning("[RaceExplorer] 天空穹顶已加载 " + item.Name + " angle=" + (float)jToken["angle"]);
 
 			}
 
@@ -1629,6 +1786,27 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 			}
 
+		}
+
+		if (variant.Track == TracenTrackId)
+		{
+			if (!TracenAcademyMap.HasLocalSource())
+			{
+				string partsDir = Path.Combine(Application.persistentDataPath, "tracenacademy_parts");
+				SetStatus("正在下载特蕾森学园地图资源…");
+				yield return UmaViewerDownload.DownloadTracenAcademySet(partsDir, (done, total, name) => SetStatus($"正在下载特蕾森学园地图资源 {done}/{total} {name}"));
+				TracenAcademyMap.ResetBundleState();
+			}
+			GameObject mapRoot = TracenAcademyMap.Build(_world.transform);
+			if (mapRoot == null)
+			{
+				SetStatus("特蕾森学园地图资源缺失（Resources/TracenAcademy 未导入）");
+				UnityEngine.Object.Destroy(_world);
+				_world = null;
+				_busy = false;
+				yield break;
+			}
+			Debug.LogWarning("[RaceExplorer] 已加载特蕾森学园地图，子物体=" + mapRoot.transform.childCount);
 		}
 
 		if (_world.transform.childCount == 0)
@@ -1694,6 +1872,10 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 		_actor.transform.SetParent(_world.transform, worldPositionStays: true);
 
 		_actor.transform.position = FindSpawnPoint(_world.transform);
+		if (variant.Track == TracenTrackId)
+		{
+			_actor.transform.position = TracenAcademyMap.GetSpawn(_world.transform);
+		}
 
 		_actor.transform.rotation = Quaternion.identity;
 
@@ -1706,12 +1888,16 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 		EnterRaceScene();
 
 		raceExplorerActorController.Configure(raceCamera, skyDome, character.Id);
+		if (variant.Track == TracenTrackId)
+		{
+			raceExplorerActorController.SetOverview(60f, 28f);
+		}
 
 		CostumeEntry costume = UmaViewerMain.Instance.Costumes.FirstOrDefault(x => x != null && masterDressId > 0 && x.MasterDressId == masterDressId);
 
 		ApplyWeatherDress(_actor, variant, costume);
 
-		JToken jToken3 = RaceCourseEnvironment.Profile(variant.Track, variant.Season, variant.Weather, variant.Time);
+		JToken jToken3 = RaceCourseEnvironment.Profile(EnvTrack(variant.Track), variant.Season, variant.Weather, variant.Time);
 
 		if (jToken3 != null)
 
@@ -2124,6 +2310,13 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 		raceCamera.farClipPlane = Mathf.Max(4000f, raceCamera.farClipPlane);
 
+		if (TracenAcademyMap.HasCustomSun)
+		{
+
+			TracenAcademyMap.ApplyEnvironment(raceCamera);
+
+		}
+
 		if ((bool)skyDome)
 
 		{
@@ -2140,7 +2333,7 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 		}
 
-		if ((bool)light)
+		if ((bool)light && !TracenAcademyMap.HasCustomSun)
 
 		{
 
@@ -2233,6 +2426,8 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 		}
 
 		skyDome = null;
+
+		TracenAcademyMap.ResetState();
 
 		rainfall = null;
 
