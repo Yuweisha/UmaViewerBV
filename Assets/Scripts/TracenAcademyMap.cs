@@ -57,7 +57,7 @@ public static class TracenAcademyMap
                     return;
                 }
                 _lightsAsset = LoadBundleAsset<TextAsset>(_bundle, "lights.json");
-                _skyMat = LoadBundleAsset<Material>(_bundle, "sky.mat");
+                _skyMat = LoadBundleAsset<Material>(_bundle, "/sky.mat");
                 Debug.LogWarning("[TracenMap] external bundle used: " + path + " assets=" + _bundle.GetAllAssetNames().Length);
                 return;
             }
@@ -76,7 +76,7 @@ public static class TracenAcademyMap
                 _sharedBundle = AssetBundle.LoadFromFile(sharedPath);
                 if (_sharedBundle == null) continue;
                 _lightsAsset = LoadBundleAsset<TextAsset>(_sharedBundle, "lights.json");
-                _skyMat = LoadBundleAsset<Material>(_sharedBundle, "sky.mat");
+                _skyMat = LoadBundleAsset<Material>(_sharedBundle, "/sky.mat");
                 foreach (var f in Directory.GetFiles(dir, "tracen_*.unity3d"))
                 {
                     if (string.Equals(Path.GetFileName(f), "tracen_shared.unity3d", StringComparison.OrdinalIgnoreCase)) continue;
