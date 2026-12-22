@@ -19,6 +19,8 @@ Shader "Tracen/Procedural"
         _PatNoiseScale ("PatNoiseScale", Float) = 5
         _PatNoiseDetail ("PatNoiseDetail", Float) = 3
         _PatNoiseRough ("PatNoiseRough", Float) = 0.57
+        _PatNoiseOn ("PatNoiseOn", Float) = 1
+        _PatFac ("PatFac", Float) = 0.5
 
         _RampCount ("RampCount", Float) = 0
         _RampPos0 ("RampPos0", Float) = 0
@@ -59,7 +61,7 @@ Shader "Tracen/Procedural"
             float4 _RampC0, _RampC1, _RampC2, _BrickMortarColor;
             float4 _Dir;
             float _Metallic,_Roughness,_Scale,_Variation,_Tooth,_Depth,_Joint,_Type;
-            float _PatKind,_PatNoiseScale,_PatNoiseDetail,_PatNoiseRough;
+            float _PatKind,_PatNoiseScale,_PatNoiseDetail,_PatNoiseRough,_PatNoiseOn,_PatFac;
             float _RampCount,_RampPos0,_RampPos1,_RampPos2;
             float _BrickScale,_BrickMortarSize,_BrickMortarSmooth,_BrickWidth,_BrickRowHeight;
             float _PreBumpOn,_PreBumpStrength,_PreBumpDistance,_PreNoiseScale,_PreNoiseDetail,_PreNoiseRough;
@@ -179,7 +181,7 @@ Shader "Tracen/Procedural"
                 float edge = min(dx, dy);
                 float m = smoothstep(_BrickMortarSize, _BrickMortarSize + _BrickMortarSmooth*0.01 + 1e-5, edge);
                 float h = frac(sin(dot(float2(floor((c.x + off)/_BrickWidth), row), float2(12.9898,78.233))) * 43758.5453);
-                float3 bc = lerp(_PatC1.rgb, _PatC2.rgb, h);
+                float3 bc = lerp(_PatC1.rgb, _PatC2.rgb, 0.5 + (h - 0.5) * 0.55); // 压低每块板的随机色差，避免像水渍
                 jointOut = 1.0 - m;
                 return lerp(_BrickMortarColor.rgb, bc, m);
             }
@@ -187,7 +189,9 @@ Shader "Tracen/Procedural"
                 jointOut = -1.0;
                 if(_PatKind < 0.5) return _BaseColor.rgb;
                 if(_PatKind < 2.5){
-                    float pf = fbm3(p * _PatNoiseScale, (int)max(_PatNoiseDetail,1.0), _PatNoiseRough, 2.0);
+                    // ramp/mix 的因子在 Blender 里是噪声时用噪声；不是噪声（如木地板 ramp 由位移噪声链驱动）就退化为常量因子，避免把整片表面搞成脏斑
+                    float pf = _PatFac;
+                    if(_PatNoiseOn > 0.5) pf = fbm3(p * _PatNoiseScale, (int)max(_PatNoiseDetail,1.0), _PatNoiseRough, 2.0);
                     if(_PatKind < 1.5) return lerp(_PatC1.rgb, _PatC2.rgb, pf);
                     return evalRamp(pf);
                 }
