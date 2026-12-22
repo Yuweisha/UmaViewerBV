@@ -1399,6 +1399,8 @@ namespace Gallop.Live
         // A prepared Story sequence owns its scenes and advances on both skip
         // and natural completion. Ordinary Live keeps its normal scene exit.
         public Action SequenceCompleted { get; set; }
+        // 独立 Live 播完自动从头重播（Render 离线导出时始终关闭）
+        internal bool AutoReplay { get; set; }
         void Update()
         {
             if (isExit)
@@ -1408,7 +1410,7 @@ namespace Gallop.Live
                 _lateTimelineAppliedThisFrame = false;
                 if (!IsOfflineRendering && (Input.GetKeyDown(KeyCode.Escape) || _liveCurrentTime >= totalTime))
                 {
-                    ExitLive();
+                    ExitLive(Input.GetKeyDown(KeyCode.Escape));
                     return;
                 }
 
@@ -1564,7 +1566,7 @@ namespace Gallop.Live
         }
 
         DateTime ExitTime;
-        private void ExitLive()
+        private void ExitLive(bool manualExit = false)
         {
             if (isExit) return;
             isExit = true;
@@ -1583,6 +1585,14 @@ namespace Gallop.Live
                 var completed = SequenceCompleted;
                 SequenceCompleted = null;
                 completed();
+                return;
+            }
+
+            if (AutoReplay && !manualExit)
+            {
+                _isLiveSetup = false;
+                foreach (var bank in LiveSongAudioControl.Banks(this)) UmaViewerAudio.Stop(bank);
+                ReplayFrom(0f);
                 return;
             }
 

@@ -77,7 +77,7 @@ namespace Gallop.Live
             PreparePlaybackClock();
             _liveTimeController.StartCalcElapsedTime();
         }
-        public void FinishOfflineRender() { EndOfflineRender(); ExitLive(); }
+        public void FinishOfflineRender() { EndOfflineRender(); ExitLive(true); }
 
         private sealed class OfflineRenderClock : ILiveTimeControllerSource
         {

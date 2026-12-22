@@ -1032,6 +1032,8 @@ public partial class UmaViewerBuilder : MonoBehaviour
             director.InitializeMusic(director.live.MusicId, characters);
             if (startPlayback)
             {
+                // 独立 Live：按开关是否自动重播；Render 离线导出时强制单次
+                director.AutoReplay = UI != null && UI.LiveAutoReplay && !LiveVideoExporter.IsActive;
                 director.Play();
                 LiveVideoExporter.AttachPending(director);
             }

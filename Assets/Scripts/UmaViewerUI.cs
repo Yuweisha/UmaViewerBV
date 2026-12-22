@@ -960,6 +960,7 @@ public partial class UmaViewerUI : MonoBehaviour
         if (gachaSetPanel) gachaSetPanel.SetActive(false);
         EnsureRecommendedLiveToggle();
         EnsureLiveSubtitleToggle();
+        EnsureLiveReplayToggle();
         EnsureLiveRenderEntry();
         LiveSelectPannel.SetActive(true);
         if (loadPreview) Builder.loadLivePreviewSound(entry.MusicId);

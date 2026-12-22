@@ -83,7 +83,7 @@ public partial class UmaViewerUI
     private Canvas storyProgressCanvas;
     private int storyProgressOrder;
     private Text storyEntryTitle, storyEntryStatus;
-    private Button storyEntryPlay;
+    private Button storyEntryPlay, storyEntryRender;
     private RectTransform storyEntryOptions;
     private JObject storyPrerequisites;
     private StoryEntryConditions storyEntryConditions;
@@ -153,6 +153,9 @@ public partial class UmaViewerUI
             PlaceGachaSetItem(storyEntryStatus.rectTransform, 24, panel.rect.height - 156, panel.rect.width - 48, 72);
             storyEntryPlay = CreateGachaSetButton("Play", panel, StartStoryEntry);
             PlaceGachaSetItem((RectTransform)storyEntryPlay.transform, panel.rect.width / 2 - 110, panel.rect.height - 72, 220, 48);
+            storyEntryRender = CreateGachaSetButton("CutIn Render", panel, OpenCutInRenderDialog);
+            SetGachaSetLabel(storyEntryRender.transform, UiLocalization.T("Render"));
+            PlaceGachaSetItem((RectTransform)storyEntryRender.transform, panel.rect.width / 2 + 14, panel.rect.height - 72, 220, 48);
         }
         storyAutoToggle.interactable = true;
         storyEntryOwner = storyHomeCategory == null ? storyCharacterOwner : 0;
@@ -160,8 +163,12 @@ public partial class UmaViewerUI
         bool allowContinuous = !storySelectedEntry.ScenarioSupport && !storySelectedEntry.Commercial && storySelectedEntry.Training == null;
         storyContinuousButton.gameObject.SetActive(allowContinuous);
         var window = (RectTransform)storyEntryPanel.transform;
-        PlaceGachaSetItem((RectTransform)storyEntryPlay.transform, window.rect.width / 2 - (allowContinuous ? 234 : 110), window.rect.height - 72, 220, 48);
+        bool cutInRenderable = storySelectedEntry.Training != null || storySelectedEntry.Commercial;
+        storyEntryRender.gameObject.SetActive(cutInRenderable);
+        storyEntryRender.interactable = cutInRenderable && !storyRenderActive;
+        PlaceGachaSetItem((RectTransform)storyEntryPlay.transform, window.rect.width / 2 - (allowContinuous || cutInRenderable ? 234 : 110), window.rect.height - 72, 220, 48);
         PlaceGachaSetItem((RectTransform)storyContinuousButton.transform, window.rect.width / 2 + 14, window.rect.height - 72, 220, 48);
+        if (cutInRenderable) PlaceGachaSetItem((RectTransform)storyEntryRender.transform, window.rect.width / 2 + 14, window.rect.height - 72, 220, 48);
         storyContinuousButton.interactable = true;
         CloseStoryActorPicker();
         storyHomeActor = 0;
@@ -431,6 +438,7 @@ public partial class UmaViewerUI
         yield return loading.HideLoadingScreen();
         storyLoading = false;
         storyProgressCanvas.sortingOrder = storyProgressOrder;
+        if (storyRenderActive) PrepareCutInRenderAudio();
         PlayStoryPart(storyActivePart);
         storyReady = true;
     }
@@ -589,6 +597,7 @@ public partial class UmaViewerUI
                 if (storyLoading) UmaSceneController.instance.LoadingProgressChange(storyLoadDone, storyLoadTotal);
                 return;
             }
+            if (storyRenderActive) return; // CutIn 离线渲染：由导出协程逐帧驱动，不参与循环重播
             AdvanceActiveStory(Time.unscaledDeltaTime);
             AdvanceStoryNextPreload();
             if (storyActivePart.Finished)
@@ -642,8 +651,12 @@ public partial class UmaViewerUI
     private void CreateStorySurface(bool landscape, Transform parent = null, bool fillScreen = false)
     {
         // Standalone cuts share Gacha's display. Embedded cuts keep the dialogue canvas aspect.
-        var renderSize = parent ? (fillScreen ? new Vector2Int(GachaHeight, GachaWidth) : CutInRenderSize()) : landscape
-            ? new Vector2Int(GachaHeight, GachaWidth) : new Vector2Int(GachaWidth, GachaHeight);
+        var renderSize = parent
+            ? fillScreen
+                ? storyRenderActive && storyRenderSettings != null
+                    ? new Vector2Int(storyRenderSettings.Width, storyRenderSettings.Height) : new Vector2Int(GachaHeight, GachaWidth)
+                : CutInRenderSize()
+            : landscape ? new Vector2Int(GachaHeight, GachaWidth) : new Vector2Int(GachaWidth, GachaHeight);
         var root = new GameObject("Story presentation", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
         root.transform.SetParent(parent ? parent : storySession.Root, false);
         storyPresentationCanvas = root.GetComponent<Canvas>();
