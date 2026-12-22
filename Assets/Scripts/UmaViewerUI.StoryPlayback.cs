@@ -618,10 +618,10 @@ public partial class UmaViewerUI
         return wipes.Any(key => key && key.IsEnableClip && !key.IsVertical);
     }
 
-    private void CreateStorySurface(bool landscape, Transform parent = null)
+    private void CreateStorySurface(bool landscape, Transform parent = null, bool fillScreen = false)
     {
         // Standalone cuts share Gacha's display. Embedded cuts keep the dialogue canvas aspect.
-        var renderSize = parent ? CutInRenderSize() : landscape
+        var renderSize = parent ? (fillScreen ? new Vector2Int(GachaHeight, GachaWidth) : CutInRenderSize()) : landscape
             ? new Vector2Int(GachaHeight, GachaWidth) : new Vector2Int(GachaWidth, GachaHeight);
         var root = new GameObject("Story presentation", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
         root.transform.SetParent(parent ? parent : storySession.Root, false);

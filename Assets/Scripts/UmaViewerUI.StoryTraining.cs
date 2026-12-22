@@ -230,10 +230,16 @@ public partial class UmaViewerUI
             casts = group.Select(b => (Count: b.Members, MechaDress: 0)).Distinct().ToArray();
             if (storySelectedEntry.ScenarioId == 9 && group.Any(b => b.Members == 2))
                 casts = casts.Concat(new[] { (2, 200801), (2, 200802), (2, 200803) }).ToArray();
-            if (members) Fill(members, casts.Select(c => c.MechaDress != 0
-                ? UiLocalization.T("Mecha Overdrive") + " · " + (c.MechaDress % 100)
-                : c.Count == 1 ? UiLocalization.T("Solo") : UiLocalization.T("Pair")),
-                Array.IndexOf(casts, (trainingBranch?.Members ?? 1, trainingBranch?.MechaDress ?? 0)));
+            if (members)
+            {
+                int castIndex = trainingBranch != null ? Array.IndexOf(casts, (trainingBranch.Members, trainingBranch.MechaDress)) : -1;
+                // 单人和双人都可选时，默认选双人
+                if (castIndex < 0) castIndex = Array.FindIndex(casts, c => c.Count == 2 && c.MechaDress == 0);
+                if (castIndex < 0) castIndex = 0;
+                Fill(members, casts.Select(c => c.MechaDress != 0
+                    ? UiLocalization.T("Mecha Overdrive") + " · " + (c.MechaDress % 100)
+                    : c.Count == 1 ? UiLocalization.T("Solo") : UiLocalization.T("Pair")), castIndex);
+            }
             var parts = (index == levels.Length ? levels : new[] { group }).Select(g => g[0]).ToArray();
             scenes = Enumerable.Range(1, 5).SelectMany(s => Enumerable.Range(1, 4).Select(w => 100 * s + 10 * w + 1))
                 .Append(414).Where(code => parts.All(part => part.SupportsScene(code) &&
@@ -375,7 +381,7 @@ public partial class UmaViewerUI
             TrainingBranch.Bath => TrainingBranch.BathPartners,
             _ => trainingPartners
         };
-        return pool.Where(id => id != storyTrainee && !trainingCompanions.Where((_, i) => i != index).Contains(id)).ToArray();
+        return pool.Where(id => !trainingCompanions.Where((_, i) => i != index).Contains(id)).ToArray();
     }
 
     private Dictionary<int, LiveCharacterLoadData> CaptureTrainingModels()
@@ -396,9 +402,13 @@ public partial class UmaViewerUI
             int n = first.Members - 1;
             trainingCompanions = trainingPicks.Take(n).ToArray();
             for (int i = 0; i < n; i++)
-                if (trainingPicks[i] == 0 || trainingPicks[i] == storyTrainee ||
-                    trainingCompanions.Take(i).Contains(trainingPicks[i]))
-                    trainingPicks[i] = trainingCompanions[i] = TrainingCandidates(i).FirstOrDefault();
+                if (trainingPicks[i] == 0 || trainingCompanions.Take(i).Contains(trainingPicks[i]))
+                {
+                    var candidates = TrainingCandidates(i);
+                    // 支援角色默认选 1114；不在候选时退回第一个
+                    int preferred = candidates.FirstOrDefault(id => id == 1114);
+                    trainingPicks[i] = trainingCompanions[i] = preferred != 0 ? preferred : candidates.FirstOrDefault();
+                }
         }
         trainingBranch = first;
         trainingSequence = null;
