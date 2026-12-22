@@ -400,16 +400,6 @@ public partial class UmaViewerUI
     private IEnumerator AdvanceStoryPlaylist()
     {
         CloseStoryControls();
-        if (storyNextPart == null && (storyActivePart?.Live != null || storyActivePart?.CutIn != null))
-        {
-            // Live / CutIn 默认循环：播到结尾不自动退出，从头重放
-            storyNextPart = new PreparedStoryPart { Entry = storyActivePart.Entry, Key = storyActivePart.Key };
-            storyNextReady = false;
-            storyNextError = null;
-            storyNextWork.Clear();
-            storyNextWork.Push(WarmStoryPart(storyNextPart));
-            storyPlaylistIndex = -1;
-        }
         if (storyNextPart?.Entry.UseActionCue == true)
             storyKeptSound = storyActivePart.RaceView?.TakeKeptSound();
         EnsureStoryTransition();

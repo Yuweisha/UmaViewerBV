@@ -594,6 +594,27 @@ public partial class UmaViewerUI
             if (storyActivePart.Finished)
             {
                 storyReady = false;
+                if (storyNextPart == null && (storyActivePart.Live != null || storyActivePart.CutIn != null))
+                {
+                    // Live / CutIn 播到结尾：不销毁，原地回到开头无缝重播
+                    storySeek = -1f;
+                    bool live = storyActivePart.Live != null;
+                    var part = storyActivePart;
+                    if (live)
+                    {
+                        if (part.Live.Director == null) { storyWork.Push(AdvanceStoryPlaylist()); return; }
+                        part.Completed = false;
+                        part.Live.Replay(() => part.Completed = true, 0f);
+                    }
+                    else
+                    {
+                        part.CutIn.Restart();
+                        part.CutIn.Play();
+                    }
+                    storyReady = true;
+                    storySequenceChangeFrame = Time.frameCount;
+                    return;
+                }
                 storyWork.Push(AdvanceStoryPlaylist());
             }
         }

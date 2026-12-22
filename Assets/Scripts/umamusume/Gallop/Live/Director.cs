@@ -1162,6 +1162,23 @@ namespace Gallop.Live
             }
         }
 
+        internal void ReplayFrom(float startTime)
+        {
+            // 播完之后对象仍在：复位退出/同步/暂停/进度条状态，再从 startTime 重播
+            isExit = false;
+            _syncTime = false;
+            _livePrevTime = startTime;
+            if (UI != null && UI.ProgressBar != null) UI.ProgressBar.SetValueWithoutNotify(0f);
+            if (sliderControl != null)
+            {
+                sliderControl.SetPaused(false);
+                sliderControl.is_Touched = false;
+                sliderControl.is_Outed = false;
+            }
+            SetPlaybackPaused(false);
+            PlayFrom(startTime);
+        }
+
         // Existing decoded stems are the host audio boundary; original CRI cue,
         // fade/callback handling and SongPart installation require their own port.
         internal void StartMainSongAudio(LiveSongStartRequest request)

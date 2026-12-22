@@ -541,6 +541,23 @@ internal sealed class StoryTrainingGroup : StoryCutIn
         ambience?.SetPaused(!visible);
     }
 
+    internal override void Restart()
+    {
+        Finished = false;
+        position = 0;
+        if (parts.Length == 0) return;
+        parts[current].SetVisible(false);
+        foreach (var part in parts) part.Restart();
+        current = 0;
+        parts[0].SetVisible(true);
+        if (ambience != null)
+        {
+            foreach (var sound in sounds) ambience.SeekEffect(sound.Key, 0f, training: true);
+            ambience.SeekTrainingKeys(0f, 30f);
+            ambience.SetPaused(false);
+        }
+    }
+
     internal override Camera CurrentShot => parts[current].CurrentShot;
 
     internal override void SetFreeCamera(Transform view, float fieldOfView, RenderTexture target)

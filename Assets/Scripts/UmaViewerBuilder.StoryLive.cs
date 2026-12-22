@@ -439,6 +439,14 @@ public partial class UmaViewerBuilder
             Director.PlayFrom(startTime);
         }
 
+        internal void Replay(Action completed, float startTime = 0f)
+        {
+            if (disposed || Director == null) throw new InvalidOperationException("Story Live is not prepared.");
+            Activate();
+            Director.SequenceCompleted = completed;
+            Director.ReplayFrom(startTime);
+        }
+
         public void Dispose()
         {
             if (disposed) return;
