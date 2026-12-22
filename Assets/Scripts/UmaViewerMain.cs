@@ -103,6 +103,16 @@ public class UmaViewerMain : MonoBehaviour
 
     private IEnumerator Start()
     {
+        // 启动即应用所选语言：加载界面与启动阶段的静态 UI 从一开始就显示所选语言（中文）；
+        // 加载结束处的 Apply 仍保留，用于补上加载期间新建的控件。
+        try
+        {
+            UiLocalization.Apply(Config.Instance != null ? Config.Instance.Language : Language.En);
+        }
+        catch (Exception error)
+        {
+            Debug.LogWarning("[UiLocalization] 启动时 Apply 失败，稍后重试: " + error);
+        }
         if (Config.Instance.WorkMode == WorkMode.Standalone && UmaStandalone.IsSupportedPlatform)
         {
             bool ready = false;

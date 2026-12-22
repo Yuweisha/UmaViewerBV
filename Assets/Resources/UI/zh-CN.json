@@ -586,5 +586,15 @@
   "Organize bones": "骨骼整理",
   "Save PMX File": "保存 PMX 文件",
   "Not supported on this platform": "此平台不支持该功能",
-  "Fixed cast (Override)": "固定阵容（覆盖）"
+  "Fixed cast (Override)": "固定阵容（覆盖）",
+  "Loading Character Data": "加载角色数据",
+  "Loading Mob Data": "加载路人数据",
+  "Loading Costumes Data": "加载服装数据",
+  "Loading Live Data": "加载演出数据",
+  "Loading UI": "加载界面",
+  "Loading Translations": "加载译文",
+  "Downloading Translations": "下载译文",
+  "Rebuilding incomplete resource keys from manifests": "正在从清单重建缺失的资源键",
+  "Standalone databases ready": "独立模式数据库就绪",
+  "Standalone database loading failed": "独立模式数据库加载失败"
 }
