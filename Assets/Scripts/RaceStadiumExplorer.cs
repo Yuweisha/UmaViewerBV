@@ -329,6 +329,12 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 	{
 
+				// “赛场探索”入口不依赖 UmaViewerMain 初始化：加载阶段就先创建
+		while (UmaViewerUI.Instance == null || UmaViewerUI.Instance.JukeboxButton == null)
+		{
+			yield return null;
+		}
+		CreateLauncher(UmaViewerUI.Instance);
 		while (UmaViewerMain.Instance == null || !UmaViewerMain.Instance.IsInitialized || UmaViewerUI.Instance == null || UmaViewerMain.Instance.AbList == null)
 
 		{
@@ -786,6 +792,19 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 		_panel.SetActive(false);
 	}
 
+	private void CreateLauncher(UmaViewerUI ui)
+	{
+		if (_launcher != null || ui == null || ui.JukeboxButton == null) return;
+		_launcher = NavigationButton(ui.JukeboxButton, "赛场探索", () =>
+		{
+			if (_panel == null) return;
+			ui.LiveSelectPannel.SetActive(false);
+			ui.CurrentSeletChara = null;
+			_panel.transform.SetAsLastSibling();
+			_panel.SetActive(value: true);
+		}).gameObject;
+	}
+
 	private void BuildPanel()
 
 	{
@@ -805,17 +824,7 @@ public sealed class RaceStadiumExplorer : MonoBehaviour
 
 		ClosePanel();
 
-		_launcher = NavigationButton(ui.JukeboxButton, "赛场探索", () =>
-
-		{
-
-			ui.LiveSelectPannel.SetActive(false);
-			ui.CurrentSeletChara = null;
-			_panel.transform.SetAsLastSibling();
-
-			_panel.SetActive(value: true);
-
-		}).gameObject;
+		CreateLauncher(ui);
 
 		JukeboxSelectionView window = UnityEngine.Object.Instantiate(jukeboxPanel, _panel.transform);
 

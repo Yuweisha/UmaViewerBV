@@ -106,11 +106,11 @@ public class UmaSceneController:MonoBehaviour
             LoadingProgressSlider.value = (float)curren / target;
             if (string.IsNullOrEmpty(message))
             {
-                LoadingProgressText.text = $"Loading...({curren}/{target})";
+                LoadingProgressText.text = $"{UiLocalization.T("Loading...")}({curren}/{target})";
             }
             else
             {
-                LoadingProgressText.text = $"{message}({curren}/{target})";
+                LoadingProgressText.text = $"{UiLocalization.T(message)}({curren}/{target})";
             }
         }
     }
