@@ -138,26 +138,74 @@ public partial class UmaViewerBuilder : MonoBehaviour
             if (characters[i].CharaEntry.Name != "")
             {
                 var entry = characters[i];
-                var umaContainer = CreatePlaybackCharacter(entry.CharaEntry, entry.CostumeId, entry.HeadCostumeId,
-                    Gallop.Live.Director.instance.charaObjs[i], CharacterBuild.Live(entry.MasterDressId),
-                    entry.StartHidden && !entry.AuthoredExpansion, usePreviewHead);
-
-                if (umaContainer.UmaAnimator != null)
+                var stageSlot = Gallop.Live.Director.instance.charaObjs[i];
+                bool backdancer = entry.StartHidden && !entry.AuthoredExpansion;
+                var build = CharacterBuild.Live(entry.MasterDressId);
+                UmaContainerCharacter umaContainer = null;
+                try
                 {
-                    umaContainer.UmaAnimator.enabled = false;
-                    umaContainer.isAnimatorControl = false;
+                    umaContainer = CreatePlaybackCharacter(entry.CharaEntry, entry.CostumeId, entry.HeadCostumeId,
+                        stageSlot, build, backdancer, usePreviewHead);
                 }
-
-                // Loaded/merged model ownership, before timeline initialization.
-                // Original LiveIK initializes the ordinary limb component disabled.
-                umaContainer.InstallLiveModelIK();
-                umaContainer.ApplyLivePlaybackOptions(Gallop.Live.Director.instance._liveTimelineControl.data.characterSettings, i);
-                umaContainer.InstallLiveSweat(i);
-                umaContainer.InstallLiveFlareCollisions();
-                umaContainer.ConfigureLivePhysics();
+                catch (Exception error)
+                {
+                    Debug.LogError($"[LiveCast] slot {i} chara={entry.CharaEntry.Id} costume={entry.CostumeId} 加载异常: {error}");
+                }
+                if (umaContainer != null && umaContainer.Body == null && !entry.CharaEntry.IsMob)
+                {
+                    // 某些推荐服装/通用体型缺少对应身体资源：退回该角色默认服装 00 再加载一次，避免整个 Live 卡在加载
+                    Debug.LogWarning($"[LiveCast] slot {i} chara={entry.CharaEntry.Id} costume={entry.CostumeId} 缺少身体模型，改用默认服装 00 重试");
+                    try { Destroy(umaContainer.gameObject); } catch { }
+                    umaContainer = null;
+                    try
+                    {
+                        umaContainer = CreatePlaybackCharacter(entry.CharaEntry, "00", "00",
+                            stageSlot, build, backdancer, usePreviewHead);
+                    }
+                    catch (Exception error)
+                    {
+                        Debug.LogError($"[LiveCast] slot {i} chara={entry.CharaEntry.Id} 默认服装加载异常: {error}");
+                    }
+                }
+                if (umaContainer == null)
+                {
+                    Debug.LogError($"[LiveCast] slot {i} chara={entry.CharaEntry.Id} 无法创建模型，保留空占位");
+                    umaContainer = CreateCharacterRoot($"Placeholder_{i}", stageSlot, build);
+                    umaContainer.CharaEntry = entry.CharaEntry;
+                    try { umaContainer.CharaData = UmaDatabaseController.ReadCharaData(entry.CharaEntry); } catch { }
+                    umaContainer.Position = umaContainer.transform;
+                }
+                bool bodyMissing = umaContainer.Body == null;
+                if (bodyMissing)
+                {
+                    Debug.LogError($"[LiveCast] slot {i} chara={entry.CharaEntry.Id} 缺少身体模型，跳过 IK/物理初始化以免卡死加载");
+                    if (entry.StartHidden || backdancer) umaContainer.SetLiveVisible(false);
+                }
+                else
+                {
+                    if (umaContainer.UmaAnimator != null)
+                    {
+                        umaContainer.UmaAnimator.enabled = false;
+                        umaContainer.isAnimatorControl = false;
+                    }
+                    try
+                    {
+                        // Loaded/merged model ownership, before timeline initialization.
+                        // Original LiveIK initializes the ordinary limb component disabled.
+                        umaContainer.InstallLiveModelIK();
+                        umaContainer.ApplyLivePlaybackOptions(Gallop.Live.Director.instance._liveTimelineControl.data.characterSettings, i);
+                        umaContainer.InstallLiveSweat(i);
+                        umaContainer.InstallLiveFlareCollisions();
+                        umaContainer.ConfigureLivePhysics();
+                    }
+                    catch (Exception error)
+                    {
+                        Debug.LogError($"[LiveCast] slot {i} chara={entry.CharaEntry.Id} 模型初始化失败（已跳过）: {error}");
+                    }
+                    if (entry.StartHidden)
+                        umaContainer.SetLiveVisible(false);
+                }
                 Gallop.Live.Director.instance.CharaContainerScript.Add(umaContainer);
-                if (characters[i].StartHidden)
-                    umaContainer.SetLiveVisible(false);
                 var eyeReflection = umaContainer.gameObject.GetComponent<Gallop.Live.LiveEyeReflectionDriver>();
                 if (eyeReflection == null)
                 {
@@ -324,7 +372,7 @@ public partial class UmaViewerBuilder : MonoBehaviour
             UmaViewerMain.Instance.AbList.TryGetValue(UmaDatabaseController.BodyPath + $"bdy{id}_{costumeId}/pfb_bdy{id}_{costumeId}", out asset);
         if (asset == null)
         {
-            Debug.LogError("No body, can't load!");
+            Debug.LogError($"No body, can't load! chara={id} costume={costumeId}");
             UmaViewerUI.Instance?.ShowMessage("No body, can't load!", UIMessageType.Error);
             return;
         }
@@ -941,13 +989,28 @@ public partial class UmaViewerBuilder : MonoBehaviour
                 UmaAssetManager.UnloadAllBundle();
                 UmaAssetManager.PreLoadAndRun(preloadEntries, delegate
                 {
-                    var prepared = CreateLiveContent(live, liveCharacters, songPartVariationId, recordVmd, requireStage, usePreviewHead);
-                    var director = prepared.Director;
-                    var effectEntries = prepared.Effects;
-                    UmaAssetManager.PreLoadAndRun(effectEntries, delegate
+                    try
                     {
-                        StartCoroutine(FinishLiveSetupAfterFlareCollisions(director,liveCharacters,liveMode,effectEntries,()=>liveReady=true));
-                    });
+                        var prepared = CreateLiveContent(live, liveCharacters, songPartVariationId, recordVmd, requireStage, usePreviewHead);
+                        var director = prepared.Director;
+                        var effectEntries = prepared.Effects;
+                        UmaAssetManager.PreLoadAndRun(effectEntries, delegate
+                        {
+                            try { StartCoroutine(FinishLiveSetupAfterFlareCollisions(director,liveCharacters,liveMode,effectEntries,()=>liveReady=true)); }
+                            catch (Exception error)
+                            {
+                                Debug.LogException(error);
+                                UmaViewerUI.Instance?.ShowMessage("Live 加载失败: " + error.Message, UIMessageType.Error);
+                                liveReady = true;
+                            }
+                        });
+                    }
+                    catch (Exception error)
+                    {
+                        Debug.LogException(error);
+                        UmaViewerUI.Instance?.ShowMessage("Live 加载失败: " + error.Message, UIMessageType.Error);
+                        liveReady = true; // 不让加载界面永远卡住
+                    }
                 });
             }, () => liveReady);
     }

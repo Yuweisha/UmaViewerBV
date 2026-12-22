@@ -61,16 +61,22 @@ namespace Gallop.Live
                 new JointInfo(),
                 new JointInfo()
             };
+            if (endEffector == null || endEffector.parent == null) return;
             Joints[2].Transform = endEffector;
             Joints[1].Transform = endEffector.parent;
             Joints[0].Transform = Joints[1].Transform.parent;
+            if (Joints[0].Transform == null) return;
             RecalcJointDistance();
         }
 
         public void RecalcJointDistance()
         {
+            if (Joints == null) return;
             for (int i = 0; i < 2; i++)
+            {
+                if (Joints[i].Transform == null || Joints[i + 1].Transform == null) continue;
                 Joints[i].Distance = Length(Sub(Joints[i].Transform.position, Joints[i + 1].Transform.position));
+            }
         }
 
         static Vector3 BestAxis2(Vector3 direction)
@@ -85,6 +91,8 @@ namespace Gallop.Live
         public void Solve()
         {
             if (BlendAlpha <= 0)
+                return;
+            if (Joints == null || Joints[0].Transform == null || Joints[1].Transform == null || Joints[2].Transform == null)
                 return;
 
             var root = Joints[0].Transform;

@@ -19,7 +19,7 @@ namespace Gallop.Live
 
         public void Initialize(Transform endEffector,Transform jointPole,Transform targetTransform)
         {
-            IsInitialized=jointPole!=null;JointPole=jointPole;TargetTransform=targetTransform;
+            IsInitialized=jointPole!=null && endEffector!=null;JointPole=jointPole;TargetTransform=targetTransform;
             Solver=new LiveTwoBoneIKRuntime();Solver.Initialize(endEffector);
             Solver.RotationType=LiveTwoBoneIKRuntime.EffectorRotationType.World;
             IsTargetLocal=false;ParentTransform=null;
