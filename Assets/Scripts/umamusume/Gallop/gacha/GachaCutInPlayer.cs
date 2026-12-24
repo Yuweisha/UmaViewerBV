@@ -677,6 +677,16 @@ internal sealed partial class GachaCutInPlayer : IDisposable
         audio.PlayCampaignMusic(sheet + "_preview", true, sheet);
     }
 
+    internal void RestartStoryCut()
+    {
+        // 不销毁本对象，仅重建首段 Cut 并把时间/音频/特效回到 0
+        if (disposed) return;
+        NextCut(0);
+        SeekStoryCut(0f);
+        SetEffectAnimatorsPaused(false);
+        SetAudioPaused(false);
+    }
+
     internal void SeekStoryCut(float targetTime)
     {
         SeekCommercial(targetTime);

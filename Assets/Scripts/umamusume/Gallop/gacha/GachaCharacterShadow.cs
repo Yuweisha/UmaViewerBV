@@ -90,7 +90,7 @@ internal sealed class GachaCharacterShadow : IDisposable
         {
             var casting = state.Type == MultiLight ? ShadowCastingMode.On : ShadowCastingMode.Off;
             foreach (var renderer in casters)
-                renderer.shadowCastingMode = casting;
+                if (renderer) renderer.shadowCastingMode = casting; // 循环重播时重建的 Shadow 可能捕获到上一轮待销毁的子物体
             mode = state.Type;
         }
 

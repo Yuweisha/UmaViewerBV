@@ -261,7 +261,8 @@ public partial class UmaViewerUI
                 if (part.CutIn != null)
                 {
                     part.CutIn.CreateRoot();
-                    CreateStorySurface(false, part.CutIn.Root);
+                    // 尝试按横屏渲染（取消竖屏两侧的黑边），竖屏构图仍以画面中轴居中
+                    CreateStorySurface(false, part.CutIn.Root, true);
                     yield return part.CutIn.Prepare(storyMarginCamera, storyTexture, Builder, StorySequenceProgress);
                 }
                 else if (part.Entry.Bloom != null)

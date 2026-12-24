@@ -35,8 +35,10 @@ Material:
     - _EmissionStrength: 0
     - _Joint: 0
     - _Metallic: 0
+    - _PatFac: 0.5
     - _PatKind: 2
     - _PatNoiseDetail: 3
+    - _PatNoiseOn: 0
     - _PatNoiseRough: 0.57
     - _PatNoiseScale: 5
     - _PreBumpDistance: 0.00026

@@ -30,6 +30,7 @@ namespace Gallop.Live
             foreach(var limb in Limbs)
             {
                 var target=limb.TargetTransform;
+                if(target==null) continue;
                 target.localPosition=Vector3.zero;
                 target.localRotation=Quaternion.identity;
                 target.localScale=Vector3.one;

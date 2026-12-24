@@ -113,6 +113,7 @@ public sealed class LiveVideoExporter : MonoBehaviour
     private void Attach(Director owner)
     {
         director=owner;
+        owner.AutoReplay=false; // Render 始终单次播放
         PrePlayImageCount=owner.ScreenCaptures?.Images.Count??0;
         PrePlayManualFrames=owner.PrePlayManualFrames;
         Time.captureDeltaTime=1f/settings.Fps;

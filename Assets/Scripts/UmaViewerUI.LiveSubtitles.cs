@@ -15,7 +15,7 @@ public partial class UmaViewerUI
             _liveSubtitleToggle.group=null;
             var rect=(RectTransform)_liveSubtitleToggle.transform;
             rect.anchoredPosition=new Vector2(160,125);rect.sizeDelta=new Vector2(300,35);
-            rect.Find("Label").GetComponent<Text>().text="Subtitles";
+            rect.Find("Label").GetComponent<Text>().text=UiLocalization.T("Lyrics");
             ((RectTransform)rect.Find("Background")).anchoredPosition=new Vector2(150,0);
             _liveSubtitleToggle.onValueChanged.AddListener(value=>LiveSubtitleSettings.SetEnabled(value));
         }

@@ -49,6 +49,17 @@ internal abstract class StoryCutIn : IDisposable
         Finished = cut.Finished;
         if (!Finished) cut.RenderFrame(output);
     }
+    internal virtual void Restart()
+    {
+        cutPaused = false;
+        Finished = false;
+        if (cut != null)
+        {
+            cut.RestartStoryCut();
+            cut.PauseCommercial(false);
+            cut.SetAudioPaused(false);
+        }
+    }
     internal virtual void Fade(float delta) { }
     internal void Play() => Advance(0, false, false);
 
@@ -321,6 +332,15 @@ internal sealed class StoryCommercial : StoryRaceCutIn
         channels[2].Stop();
         channels[1].Stop();
         channels[0].Fade(0, 500, true);
+    }
+
+    internal override void Restart()
+    {
+        if (cut == null) { base.Restart(); return; }
+        paused = false;
+        Finished = false;
+        ResetCommands();
+        cut.RestartStoryCut();
     }
 
     internal override void Fade(float delta) => channels[0].Tick(delta);

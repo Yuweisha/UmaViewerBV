@@ -21,8 +21,11 @@ public partial class UmaViewerUI
         rect.anchoredPosition = new Vector2(160, 85);
         rect.sizeDelta = new Vector2(300, 35);
         var label = rect.Find("Label").GetComponent<Text>();
-        label.text = "Recommended cast & outfits";
+        label.text = UiLocalization.T("Recommended cast & outfits");
         label.fontSize = 18;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = 12;
+        label.resizeTextMaxSize = 18;
         var background = (RectTransform)rect.Find("Background");
         background.anchoredPosition = new Vector2(150, 0);
         _recommendedLiveToggle.SetIsOnWithoutNotify(true);
@@ -31,6 +34,31 @@ public partial class UmaViewerUI
             CurrentSeletChara = null;
             if (currentLive != null) ShowLiveSelectPanel(currentLive, false);
         });
+    }
+
+    private Toggle _liveReplayToggle;
+    /// 独立 Live 播完后自动从头重播（默认开启）
+    internal bool LiveAutoReplay => _liveReplayToggle == null || _liveReplayToggle.isOn;
+
+    private void EnsureLiveReplayToggle()
+    {
+        if (_liveReplayToggle != null) return;
+        var template = LiveSelectPannel.transform.Find("StageToggle").GetComponent<Toggle>();
+        _liveReplayToggle = Instantiate(template, template.transform.parent);
+        _liveReplayToggle.name = "AutoReplayToggle";
+        _liveReplayToggle.onValueChanged = new Toggle.ToggleEvent();
+        _liveReplayToggle.group = null;
+        var rect = (RectTransform)_liveReplayToggle.transform;
+        rect.anchoredPosition = new Vector2(160, 45);
+        rect.sizeDelta = new Vector2(300, 35);
+        var label = rect.Find("Label").GetComponent<Text>();
+        label.text = UiLocalization.T("Auto replay");
+        label.fontSize = 18;
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = 12;
+        label.resizeTextMaxSize = 18;
+        ((RectTransform)rect.Find("Background")).anchoredPosition = new Vector2(150, 0);
+        _liveReplayToggle.SetIsOnWithoutNotify(true);
     }
 
     private void RestoreManualLiveSelections(List<LiveCharacterSelect> selections)

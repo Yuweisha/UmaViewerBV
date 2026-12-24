@@ -18,6 +18,7 @@ public partial class UmaContainerCharacter
     {
         if (!IsLive || IsMini || LiveModelIK != null)
             return;
+        if (Body == null || Position == null) return; // 缺身体模型（资源缺失）时不安装 IK，避免加载崩溃
         var cache = CharacterRig.Index(transform);
         // MergeModel moves the source body children to this active model root;
         // Body remains the inactive asset-holder shell. Native BodyTransform's

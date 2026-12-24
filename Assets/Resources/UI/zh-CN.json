@@ -596,5 +596,8 @@
   "Downloading Translations": "下载译文",
   "Rebuilding incomplete resource keys from manifests": "正在从清单重建缺失的资源键",
   "Standalone databases ready": "独立模式数据库就绪",
-  "Standalone database loading failed": "独立模式数据库加载失败"
+  "Standalone database loading failed": "独立模式数据库加载失败",
+  "Recommended cast & outfits": "使用推荐角色序列",
+  "Auto replay": "自动重播",
+  "Render CutIn": "渲染 CutIn"
 }

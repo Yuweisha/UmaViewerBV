@@ -1162,6 +1162,23 @@ namespace Gallop.Live
             }
         }
 
+        internal void ReplayFrom(float startTime)
+        {
+            // 播完之后对象仍在：复位退出/同步/暂停/进度条状态，再从 startTime 重播
+            isExit = false;
+            _syncTime = false;
+            _livePrevTime = startTime;
+            if (UI != null && UI.ProgressBar != null) UI.ProgressBar.SetValueWithoutNotify(0f);
+            if (sliderControl != null)
+            {
+                sliderControl.SetPaused(false);
+                sliderControl.is_Touched = false;
+                sliderControl.is_Outed = false;
+            }
+            SetPlaybackPaused(false);
+            PlayFrom(startTime);
+        }
+
         // Existing decoded stems are the host audio boundary; original CRI cue,
         // fade/callback handling and SongPart installation require their own port.
         internal void StartMainSongAudio(LiveSongStartRequest request)
@@ -1382,6 +1399,8 @@ namespace Gallop.Live
         // A prepared Story sequence owns its scenes and advances on both skip
         // and natural completion. Ordinary Live keeps its normal scene exit.
         public Action SequenceCompleted { get; set; }
+        // 独立 Live 播完自动从头重播（Render 离线导出时始终关闭）
+        internal bool AutoReplay { get; set; }
         void Update()
         {
             if (isExit)
@@ -1391,7 +1410,7 @@ namespace Gallop.Live
                 _lateTimelineAppliedThisFrame = false;
                 if (!IsOfflineRendering && (Input.GetKeyDown(KeyCode.Escape) || _liveCurrentTime >= totalTime))
                 {
-                    ExitLive();
+                    ExitLive(Input.GetKeyDown(KeyCode.Escape));
                     return;
                 }
 
@@ -1547,7 +1566,7 @@ namespace Gallop.Live
         }
 
         DateTime ExitTime;
-        private void ExitLive()
+        private void ExitLive(bool manualExit = false)
         {
             if (isExit) return;
             isExit = true;
@@ -1566,6 +1585,14 @@ namespace Gallop.Live
                 var completed = SequenceCompleted;
                 SequenceCompleted = null;
                 completed();
+                return;
+            }
+
+            if (AutoReplay && !manualExit)
+            {
+                _isLiveSetup = false;
+                foreach (var bank in LiveSongAudioControl.Banks(this)) UmaViewerAudio.Stop(bank);
+                ReplayFrom(0f);
                 return;
             }
 
